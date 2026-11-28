@@ -1,0 +1,167 @@
+'use client';
+import { useEffect, useState } from 'react';
+
+type Channel = {
+  campaign_id: string; campaign_name: string; channel: string; status: string; planned_budget_inr: number | null;
+  spend: number; attendees: number; cost_per_attendee: number | null;
+};
+type Task = {
+  id: string; title: string; campaign_id: string | null; owner_name: string | null; due_date: string | null;
+  status: string; priority: string; notes: string | null; source: string;
+};
+
+function inr(n: number) {
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
+}
+
+export default function CampaignsPage() {
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [newTask, setNewTask] = useState({ title: '', campaign_id: '', owner_name: '', due_date: '', priority: 'medium' });
+
+  async function load() {
+    const [c, t] = await Promise.all([
+      fetch('/api/campaigns').then((r) => r.json()),
+      fetch('/api/tasks').then((r) => r.json())
+    ]);
+    setChannels(c);
+    setTasks(t);
+  }
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function updateCampaign(campaign_id: string, patch: Partial<{ planned_budget_inr: number; status: string }>) {
+    const res = await fetch('/api/campaigns', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaign_id, ...patch })
+    });
+    const data = await res.json();
+    setChannels(data.campaigns);
+  }
+
+  async function updateTask(id: string, patch: Partial<Task>) {
+    const res = await fetch('/api/tasks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, ...patch })
+    });
+    const data = await res.json();
+    setTasks(data.tasks);
+  }
+
+  async function addTask(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newTask.title.trim()) return;
+    const res = await fetch('/api/tasks', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...newTask, campaign_id: newTask.campaign_id || null })
+    });
+    const data = await res.json();
+    setTasks(data.tasks);
+    setNewTask({ title: '', campaign_id: '', owner_name: '', due_date: '', priority: 'medium' });
+  }
+
+  return (
+    <div className="space-y-10">
+      <div>
+        <h1 className="text-2xl font-bold">Campaign management</h1>
+        <p className="text-sub text-sm mt-1">Edit planned budget or status below — the Dashboard's analytics update live from this same data, no separate refresh step.</p>
+      </div>
+
+      <div className="card overflow-x-auto">
+        <table className="data-table">
+          <thead>
+            <tr><th>Campaign</th><th>Channel</th><th>Status</th><th>Planned budget (editable)</th><th>Spend so far</th><th>Attendees</th><th>Cost/attendee</th></tr>
+          </thead>
+          <tbody>
+            {channels.map((c) => (
+              <tr key={c.campaign_id}>
+                <td className="font-medium">{c.campaign_name}</td>
+                <td>{c.channel}</td>
+                <td>
+                  <select
+                    value={c.status}
+                    onChange={(e) => updateCampaign(c.campaign_id, { status: e.target.value })}
+                    className="border border-line rounded px-2 py-1 text-xs"
+                  >
+                    <option value="active">active</option>
+                    <option value="paused">paused</option>
+                    <option value="ended">ended</option>
+                  </select>
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    defaultValue={c.planned_budget_inr ?? ''}
+                    placeholder="not set"
+                    className="border border-line rounded px-2 py-1 w-28 text-xs"
+                    onBlur={(e) => {
+                      const val = e.target.value === '' ? null : Number(e.target.value);
+                      updateCampaign(c.campaign_id, { planned_budget_inr: val as any });
+                    }}
+                  />
+                </td>
+                <td>{inr(c.spend)}</td>
+                <td>{c.attendees}</td>
+                <td>{c.cost_per_attendee != null ? inr(c.cost_per_attendee) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div>
+        <h2 className="text-xl font-bold mb-3">Tasks</h2>
+        <form onSubmit={addTask} className="card flex flex-wrap gap-2 mb-4 items-end">
+          <div className="flex flex-col"><label className="text-xs text-sub">Title</label>
+            <input value={newTask.title} onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm w-64" placeholder="New task…" />
+          </div>
+          <div className="flex flex-col"><label className="text-xs text-sub">Campaign</label>
+            <select value={newTask.campaign_id} onChange={(e) => setNewTask({ ...newTask, campaign_id: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm">
+              <option value="">—</option>
+              {channels.map((c) => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}
+            </select>
+          </div>
+          <div className="flex flex-col"><label className="text-xs text-sub">Owner</label>
+            <input value={newTask.owner_name} onChange={(e) => setNewTask({ ...newTask, owner_name: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm w-32" />
+          </div>
+          <div className="flex flex-col"><label className="text-xs text-sub">Due date</label>
+            <input type="date" value={newTask.due_date} onChange={(e) => setNewTask({ ...newTask, due_date: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm" />
+          </div>
+          <button type="submit" className="bg-ink text-white rounded px-4 py-2 text-sm font-medium">Add task</button>
+        </form>
+
+        <div className="grid md:grid-cols-3 gap-4">
+          {['todo', 'in_progress', 'done'].map((col) => (
+            <div key={col} className="card">
+              <h3 className="font-semibold text-sm mb-3 uppercase text-sub">{col.replace('_', ' ')} ({tasks.filter((t) => t.status === col).length})</h3>
+              <div className="space-y-2">
+                {tasks.filter((t) => t.status === col).map((t) => (
+                  <div key={t.id} className="border border-line rounded-lg p-3 text-sm">
+                    <div className="font-medium flex items-center gap-1.5">
+                      {t.title}
+                      {t.source === 'chatbot' && <span className="text-[10px] bg-teal/15 text-teal rounded-full px-1.5 py-0.5">from AI</span>}
+                    </div>
+                    <div className="text-xs text-sub mt-1">
+                      {t.owner_name ?? 'unassigned'} · {t.due_date ?? 'no date'} · {channels.find((c) => c.campaign_id === t.campaign_id)?.campaign_name ?? ''}
+                    </div>
+                    <div className="flex gap-1 mt-2">
+                      {['todo', 'in_progress', 'done'].filter((s) => s !== col).map((s) => (
+                        <button key={s} onClick={() => updateTask(t.id, { status: s })} className="text-[11px] bg-paper2 rounded px-2 py-0.5">
+                          → {s.replace('_', ' ')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

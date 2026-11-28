@@ -1,0 +1,220 @@
+'use client';
+import { useEffect, useState } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
+
+type Funnel = {
+  target: { identified_goal: number; registration_goal: number; visitor_goal: number; budget_goal: number; version: string } | null;
+  actual: { identified: number; registered: number; confirmed: number; attendees: number; spend: number; reach: number };
+};
+type Channel = {
+  campaign_id: string; campaign_name: string; channel: string; status: string; planned_budget_inr: number | null;
+  reach: number; spend: number; registrations: number; confirmed: number; attendees: number;
+  cost_per_attendee: number | null; show_up_rate: number | null;
+};
+type Week = { week: string; spend: number; reach: number; clicks: number; registrations: number };
+type ProjectionRow = {
+  campaign_id: string; campaign_name: string; channel: string; planned_budget_inr: number | null;
+  baseline_cost_per_attendee: number | null; cac_inflated: boolean; projected_attendees: number | null;
+};
+type Projection = {
+  rows: ProjectionRow[]; total_planned_budget: number; total_projected_attendees: number; blended_projected_cpa: number | null;
+  plan2026: { base: { visitor_goal: number; budget_goal: number } | null; stretch: { visitor_goal: number; budget_goal: number } | null };
+};
+
+function inr(n: number) {
+  return `₹${Math.round(n).toLocaleString('en-IN')}`;
+}
+function pct(n: number) {
+  return `${Math.round(n * 1000) / 10}%`;
+}
+
+export default function Dashboard() {
+  const [funnel, setFunnel] = useState<Funnel | null>(null);
+  const [channels, setChannels] = useState<Channel[]>([]);
+  const [weeks, setWeeks] = useState<Week[]>([]);
+  const [projection, setProjection] = useState<Projection | null>(null);
+
+  async function load() {
+    const [f, c, w, p] = await Promise.all([
+      fetch('/api/metrics/funnel').then((r) => r.json()),
+      fetch('/api/metrics/channels').then((r) => r.json()),
+      fetch('/api/metrics/timeseries').then((r) => r.json()),
+      fetch('/api/metrics/projection').then((r) => r.json())
+    ]);
+    setFunnel(f);
+    setChannels(c);
+    setWeeks(w);
+    setProjection(p);
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  if (!funnel) return <div className="text-sub">Loading analytics…</div>;
+
+  const a = funnel.actual;
+  const t = funnel.target;
+  const blendedCpa = a.attendees > 0 ? a.spend / a.attendees : 0;
+  const sorted = [...channels].sort((x, y) => (x.cost_per_attendee ?? 1e9) - (y.cost_per_attendee ?? 1e9));
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-2xl font-bold">Funnel analytics</h1>
+        <p className="text-sub text-sm mt-1">
+          CampusFest Bengaluru — live from the campaign database. Target version: {t?.version ?? 'none loaded'}.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <Kpi label="Identified" value={a.identified.toLocaleString()} sub={t ? `goal ${t.identified_goal.toLocaleString()}` : undefined} />
+        <Kpi label="Registered" value={a.registered.toLocaleString()} sub={t ? `goal ${t.registration_goal.toLocaleString()}` : undefined} />
+        <Kpi label="Confirmed" value={a.confirmed.toLocaleString()} />
+        <Kpi label="Verified attendees" value={a.attendees.toLocaleString()} sub={t ? `goal ${t.visitor_goal.toLocaleString()} (${pct(a.attendees / t.visitor_goal)})` : undefined} highlight />
+        <Kpi label="Blended cost/attendee" value={inr(blendedCpa)} sub={t ? `budget used ${pct(a.spend / t.budget_goal)}` : undefined} />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="card">
+          <h3 className="font-semibold mb-3">Weekly registrations vs spend</h3>
+          <ResponsiveContainer width="100%" height={260}>
+            <LineChart data={weeks}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEE7D8" />
+              <XAxis dataKey="week" fontSize={10} tick={{ fill: '#52596F' }} />
+              <YAxis yAxisId="left" fontSize={11} tick={{ fill: '#52596F' }} />
+              <YAxis yAxisId="right" orientation="right" fontSize={11} tick={{ fill: '#52596F' }} />
+              <Tooltip />
+              <Legend />
+              <Line yAxisId="left" type="monotone" dataKey="registrations" stroke="#2B8C82" strokeWidth={2} dot={false} name="Registrations" />
+              <Line yAxisId="right" type="monotone" dataKey="spend" stroke="#D98E2B" strokeWidth={2} dot={false} name="Spend (₹)" />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+        <div className="card">
+          <h3 className="font-semibold mb-3">Cost per attendee by channel</h3>
+          <ResponsiveContainer width="100%" height={260}>
+            <BarChart data={sorted} layout="vertical" margin={{ left: 30 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#EEE7D8" />
+              <XAxis type="number" fontSize={11} tick={{ fill: '#52596F' }} />
+              <YAxis type="category" dataKey="campaign_name" fontSize={11} width={140} tick={{ fill: '#161B2E' }} />
+              <Tooltip formatter={(v: any) => inr(Number(v))} />
+              <Bar dataKey="cost_per_attendee" fill="#2B8C82" radius={[0, 6, 6, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+
+      <div className="card overflow-x-auto">
+        <h3 className="font-semibold mb-3">Per-channel performance (targets vs actuals)</h3>
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Campaign</th><th>Channel</th><th>Status</th><th>Planned budget</th><th>Spend</th><th>Reach</th><th>Registrations</th><th>Confirmed</th><th>Attendees</th><th>Cost/attendee</th><th>Show-up rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sorted.map((c) => (
+              <tr key={c.campaign_id}>
+                <td className="font-medium">{c.campaign_name}</td>
+                <td>{c.channel}</td>
+                <td>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${c.status === 'active' ? 'bg-teal/15 text-teal' : c.status === 'paused' ? 'bg-amber/15 text-amber' : 'bg-paper2 text-sub'}`}>
+                    {c.status}
+                  </span>
+                </td>
+                <td>{c.planned_budget_inr != null ? inr(c.planned_budget_inr) : '—'}</td>
+                <td>{inr(c.spend)}</td>
+                <td>{c.reach.toLocaleString()}</td>
+                <td>{c.registrations}</td>
+                <td>{c.confirmed}</td>
+                <td>{c.attendees}</td>
+                <td className={c.cost_per_attendee != null && c.cost_per_attendee > 130 ? 'text-bad font-semibold' : ''}>
+                  {c.cost_per_attendee != null ? inr(c.cost_per_attendee) : '—'}
+                </td>
+                <td>{c.show_up_rate != null ? pct(c.show_up_rate) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {projection && (
+        <div className="card overflow-x-auto">
+          <div className="flex items-center justify-between flex-wrap gap-2 mb-1">
+            <h3 className="font-semibold">Projected outcome — 2026 plan</h3>
+            <p className="text-sub text-xs">
+              Live, from each channel's planned 2026 budget ÷ its own historical cost/attendee. Edit budgets on{' '}
+              <a href="/campaigns" className="underline">
+                Campaigns
+              </a>{' '}
+              to see this move.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 my-4">
+            <Kpi label="Planned 2026 budget" value={inr(projection.total_planned_budget)} />
+            <Kpi label="Projected attendees" value={projection.total_projected_attendees.toLocaleString()} highlight />
+            <Kpi
+              label="2026 Base Case target"
+              value={projection.plan2026.base ? projection.plan2026.base.visitor_goal.toLocaleString() : '—'}
+              sub={
+                projection.plan2026.base
+                  ? `${pct(projection.total_projected_attendees / projection.plan2026.base.visitor_goal)} of base`
+                  : undefined
+              }
+            />
+            <Kpi
+              label="2026 Stretch Case target"
+              value={projection.plan2026.stretch ? projection.plan2026.stretch.visitor_goal.toLocaleString() : '—'}
+              sub={
+                projection.plan2026.stretch
+                  ? `${pct(projection.total_projected_attendees / projection.plan2026.stretch.visitor_goal)} of stretch`
+                  : undefined
+              }
+            />
+          </div>
+
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Campaign</th>
+                <th>Planned 2026 budget</th>
+                <th>Baseline cost/attendee</th>
+                <th>CAC inflation applied?</th>
+                <th>Projected attendees</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projection.rows.map((r) => (
+                <tr key={r.campaign_id}>
+                  <td className="font-medium">{r.campaign_name}</td>
+                  <td>{r.planned_budget_inr != null ? inr(r.planned_budget_inr) : 'not set'}</td>
+                  <td>{r.baseline_cost_per_attendee != null ? inr(r.baseline_cost_per_attendee) : '—'}</td>
+                  <td>{r.cac_inflated ? 'yes, +15% (scaling past 2025 spend)' : '—'}</td>
+                  <td>{r.projected_attendees != null ? r.projected_attendees.toLocaleString() : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="text-sub text-xs mt-3">
+            Note: these 7 channel budgets sum to {inr(projection.total_planned_budget)} — a bottom-up, per-bet ask (Slide 2). Slide
+            1's aggregate model (₹320,000 base / ₹410,000 stretch) is a separate top-down, portfolio-level estimate with
+            blended reallocation headroom. Both are real numbers from the same strategy; they are not meant to reconcile
+            to the rupee, and we say so rather than forcing a false match (see README §3).
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Kpi({ label, value, sub, highlight }: { label: string; value: string; sub?: string; highlight?: boolean }) {
+  return (
+    <div className={`card ${highlight ? 'border-teal' : ''}`}>
+      <div className="text-sub text-xs uppercase tracking-wide">{label}</div>
+      <div className="text-2xl font-bold mt-1">{value}</div>
+      {sub && <div className="text-sub text-xs mt-1">{sub}</div>}
+    </div>
+  );
+}
