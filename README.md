@@ -2,6 +2,8 @@
 
 **Challenge chosen:** A — Attendee Growth. **City:** Bengaluru.
 
+**Why Attendee Growth over Sponsorship:** the provided Attendee Dataset is genuinely rich (full funnel from reach through verified check-ins, 7 channels of real spend/performance history), which makes it possible to build a target model and a chatbot that are evidence-based rather than invented. Attendance is also the more universally legible north-star for a festival than sponsorship cash, which would depend on a sales pipeline this dataset doesn't give much texture on. **Why Bengaluru:** largest tier-1 student base by college count (1,000+ colleges, ~400–450k students), a tech-forward population suited to the digital/partnership channels this plan uses, and the only city with a full year of real performance data (CampusFest 2025) to build an evidence-based target from rather than a cold-start guess — see the deck's Slide 1 for the same reasoning in brief.
+
 This repo is the working product (Part 2) behind the 3-slide strategy deck (Part 1): a live analytics dashboard, a campaign/task management tool, and an embedded AI growth analyst, all reading and writing the same database.
 
 Visual theme: both the deck and this app are styled in RISA Labs' own brand colors — black background, white text, `#0F5BFF` brand blue as the single accent — sampled directly from risalabs.ai rather than guessed.
