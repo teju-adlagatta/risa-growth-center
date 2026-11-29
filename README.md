@@ -158,7 +158,10 @@ Without a Turso DB configured, the deployed app will still run but any writes wi
 - `@libsql/client` — SQLite-compatible, works identically against a local file (dev) or Turso (prod); chosen over `better-sqlite3` specifically to avoid native-binary build issues on Vercel's serverless runtime.
 - Tailwind CSS — styling.
 - Recharts — dashboard charts.
-- No external LLM API is used (see §6). No AI website builder (Lovable) or Supabase was used in the end — plain Next.js + libSQL was simpler to reason about for an auditable chatbot.
+- Google AI Studio / Gemini (`gemini-2.0-flash`) — used only as the chatbot's query-rewrite layer (see §6b); it never computes or states an answer itself.
+- No AI website builder (Lovable) or Supabase was used — plain Next.js + libSQL was simpler to reason about for an auditable chatbot.
+
+**How this was built:** the city/challenge choice, the target model and its assumptions, which of the 5 bets to fund vs. cut, the exact thresholds, and every feature added to the product (login + audit trail, live spend editing, the owner dropdown, the Gemini rewrite layer, the dashboard/chatbot bug fixes below) were specified and directed here, then verified against the live, deployed product rather than taken on faith — several of the fixes in this README exist because testing the running app surfaced a real bug (chatbot phrasing gaps, a dashboard threshold check that used one flat number instead of each channel's own ceiling, a missing live way to trigger a threshold breach for testing). Claude (Anthropic) was used as the coding assistant that implemented each of these under that direction.
 
 ## 10. Known limitations
 
