@@ -18,6 +18,8 @@ export default function CampaignsPage() {
   const [channels, setChannels] = useState<Channel[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTask, setNewTask] = useState({ title: '', campaign_id: '', owner_name: '', due_date: '', priority: 'medium' });
+  const [spendInputs, setSpendInputs] = useState<Record<string, string>>({});
+  const [spendBusy, setSpendBusy] = useState<string | null>(null);
 
   async function load() {
     const [c, t] = await Promise.all([
@@ -39,6 +41,40 @@ export default function CampaignsPage() {
     });
     const data = await res.json();
     setChannels(data.campaigns);
+  }
+
+  async function addSpend(campaign_id: string) {
+    const raw = spendInputs[campaign_id];
+    const amount = Number(raw);
+    if (!raw || !isFinite(amount) || amount === 0) return;
+    setSpendBusy(campaign_id);
+    try {
+      const res = await fetch('/api/campaigns/spend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ campaign_id, marketing_spend_inr: amount })
+      });
+      const data = await res.json();
+      if (data.campaigns) setChannels(data.campaigns);
+      setSpendInputs((s) => ({ ...s, [campaign_id]: '' }));
+    } finally {
+      setSpendBusy(null);
+    }
+  }
+
+  async function resetSpend(campaign_id?: string) {
+    setSpendBusy(campaign_id ?? 'all');
+    try {
+      const res = await fetch('/api/campaigns/spend', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(campaign_id ? { campaign_id } : {})
+      });
+      const data = await res.json();
+      if (data.campaigns) setChannels(data.campaigns);
+    } finally {
+      setSpendBusy(null);
+    }
   }
 
   async function updateTask(id: string, patch: Partial<Task>) {
@@ -66,15 +102,25 @@ export default function CampaignsPage() {
 
   return (
     <div className="space-y-10">
-      <div>
-        <h1 className="text-2xl font-bold">Campaign management</h1>
-        <p className="text-sub text-sm mt-1">Edit planned budget or status below — the Dashboard's analytics update live from this same data, no separate refresh step.</p>
+      <div className="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h1 className="text-2xl font-bold">Campaign management</h1>
+          <p className="text-sub text-sm mt-1">Edit planned budget, status, or add spend below — the Dashboard's analytics and the chatbot's thresholds update live from this same data, no separate refresh step.</p>
+        </div>
+        <button
+          onClick={() => resetSpend()}
+          disabled={spendBusy === 'all'}
+          className="text-xs border border-line rounded px-3 py-1.5 font-medium text-sub hover:text-ink disabled:opacity-50 whitespace-nowrap"
+          title="Deletes every test spend entry added via the 'Add spend' column, restoring the original Attendee Dataset numbers. Does not touch planned budgets or tasks."
+        >
+          ↺ Reset all test spend to dataset values
+        </button>
       </div>
 
       <div className="card overflow-x-auto">
         <table className="data-table">
           <thead>
-            <tr><th>Campaign</th><th>Channel</th><th>Status</th><th>Planned budget (editable)</th><th>Spend so far</th><th>Attendees</th><th>Cost/attendee</th></tr>
+            <tr><th>Campaign</th><th>Channel</th><th>Status</th><th>Planned budget (editable)</th><th>Spend so far</th><th>Add spend</th><th>Attendees</th><th>Cost/attendee</th></tr>
           </thead>
           <tbody>
             {channels.map((c) => (
@@ -105,6 +151,33 @@ export default function CampaignsPage() {
                   />
                 </td>
                 <td>{inr(c.spend)}</td>
+                <td>
+                  <div className="flex gap-1 items-center">
+                    <input
+                      type="number"
+                      value={spendInputs[c.campaign_id] ?? ''}
+                      onChange={(e) => setSpendInputs((s) => ({ ...s, [c.campaign_id]: e.target.value }))}
+                      placeholder="₹ amount"
+                      className="border border-line rounded px-2 py-1 w-24 text-xs bg-paper text-ink placeholder:text-sub"
+                    />
+                    <button
+                      onClick={() => addSpend(c.campaign_id)}
+                      disabled={spendBusy === c.campaign_id}
+                      className="bg-brand2 text-paper text-[11px] rounded px-2 py-1 font-medium disabled:opacity-50"
+                      title="Adds a new spend entry for today — this is what moves cost/attendee and the chatbot's thresholds live, unlike planned budget."
+                    >
+                      + Add
+                    </button>
+                    <button
+                      onClick={() => resetSpend(c.campaign_id)}
+                      disabled={spendBusy === c.campaign_id}
+                      className="text-[11px] text-sub hover:text-ink disabled:opacity-50"
+                      title="Deletes just this channel's test spend entries, restoring its original dataset spend."
+                    >
+                      ↺
+                    </button>
+                  </div>
+                </td>
                 <td>{c.attendees}</td>
                 <td>{c.cost_per_attendee != null ? inr(c.cost_per_attendee) : '—'}</td>
               </tr>
