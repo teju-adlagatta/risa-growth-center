@@ -9,6 +9,10 @@ type Task = {
   id: string; title: string; campaign_id: string | null; owner_name: string | null; due_date: string | null;
   status: string; priority: string; notes: string | null; source: string;
 };
+type AuditEntry = {
+  id: number; at: string; username: string; action: string; campaign_id: string | null; campaign_name: string | null; detail: string;
+};
+type FestUser = { username: string; display_name: string };
 
 function inr(n: number) {
   return `₹${Math.round(n).toLocaleString('en-IN')}`;
@@ -20,18 +24,40 @@ export default function CampaignsPage() {
   const [newTask, setNewTask] = useState({ title: '', campaign_id: '', owner_name: '', due_date: '', priority: 'medium' });
   const [spendInputs, setSpendInputs] = useState<Record<string, string>>({});
   const [spendBusy, setSpendBusy] = useState<string | null>(null);
+  const [audit, setAudit] = useState<AuditEntry[]>([]);
+  const [newCampaign, setNewCampaign] = useState({ campaign_name: '', channel: '', planned_budget_inr: '' });
+  const [addingCampaign, setAddingCampaign] = useState(false);
+  const [festUsers, setFestUsers] = useState<FestUser[]>([]);
 
   async function load() {
-    const [c, t] = await Promise.all([
+    const [c, t, a, u] = await Promise.all([
       fetch('/api/campaigns').then((r) => r.json()),
-      fetch('/api/tasks').then((r) => r.json())
+      fetch('/api/tasks').then((r) => r.json()),
+      fetch('/api/audit').then((r) => r.json()),
+      fetch('/api/users').then((r) => r.json())
     ]);
     setChannels(c);
     setTasks(t);
+    setAudit(a);
+    setFestUsers(u);
+  }
+  async function loadAudit() {
+    const a = await fetch('/api/audit').then((r) => r.json());
+    setAudit(a);
   }
   useEffect(() => {
     load();
   }, []);
+
+  function timeAgo(iso: string) {
+    const diffMs = Date.now() - new Date(iso).getTime();
+    const mins = Math.round(diffMs / 60000);
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins}m ago`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.round(hrs / 24)}d ago`;
+  }
 
   async function updateCampaign(campaign_id: string, patch: Partial<{ planned_budget_inr: number; status: string }>) {
     const res = await fetch('/api/campaigns', {
@@ -41,6 +67,7 @@ export default function CampaignsPage() {
     });
     const data = await res.json();
     setChannels(data.campaigns);
+    loadAudit();
   }
 
   async function addSpend(campaign_id: string) {
@@ -57,6 +84,7 @@ export default function CampaignsPage() {
       const data = await res.json();
       if (data.campaigns) setChannels(data.campaigns);
       setSpendInputs((s) => ({ ...s, [campaign_id]: '' }));
+      loadAudit();
     } finally {
       setSpendBusy(null);
     }
@@ -72,8 +100,32 @@ export default function CampaignsPage() {
       });
       const data = await res.json();
       if (data.campaigns) setChannels(data.campaigns);
+      loadAudit();
     } finally {
       setSpendBusy(null);
+    }
+  }
+
+  async function addCampaign(e: React.FormEvent) {
+    e.preventDefault();
+    if (!newCampaign.campaign_name.trim()) return;
+    setAddingCampaign(true);
+    try {
+      const res = await fetch('/api/campaigns', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          campaign_name: newCampaign.campaign_name,
+          channel: newCampaign.channel || undefined,
+          planned_budget_inr: newCampaign.planned_budget_inr === '' ? null : Number(newCampaign.planned_budget_inr)
+        })
+      });
+      const data = await res.json();
+      if (data.campaigns) setChannels(data.campaigns);
+      setNewCampaign({ campaign_name: '', channel: '', planned_budget_inr: '' });
+      loadAudit();
+    } finally {
+      setAddingCampaign(false);
     }
   }
 
@@ -116,6 +168,44 @@ export default function CampaignsPage() {
           ↺ Reset all test spend to dataset values
         </button>
       </div>
+
+      <form onSubmit={addCampaign} className="card flex flex-wrap gap-2 items-end">
+        <div className="flex flex-col">
+          <label className="text-xs text-sub">New campaign name</label>
+          <input
+            value={newCampaign.campaign_name}
+            onChange={(e) => setNewCampaign((s) => ({ ...s, campaign_name: e.target.value }))}
+            placeholder="e.g. Instagram Reels Push"
+            className="border border-line rounded px-2 py-1.5 text-sm w-56 bg-paper text-ink placeholder:text-sub"
+          />
+        </div>
+        <div className="flex flex-col">
+          <label className="text-xs text-sub">Channel (optional)</label>
+          <input
+            value={newCampaign.channel}
+            onChange={(e) => setNewCampaign((s) => ({ ...s, channel: e.target.value }))}
+            placeholder="e.g. reels"
+            className="border border-line rounded px-2 py-1.5 text-sm w-36 bg-paper text-ink placeholder:text-sub"
+          />
+        </div>
+        <div className="flex flex-col">
+          <label className="text-xs text-sub">Planned budget (optional)</label>
+          <input
+            type="number"
+            value={newCampaign.planned_budget_inr}
+            onChange={(e) => setNewCampaign((s) => ({ ...s, planned_budget_inr: e.target.value }))}
+            placeholder="₹"
+            className="border border-line rounded px-2 py-1.5 text-sm w-32 bg-paper text-ink placeholder:text-sub"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={addingCampaign || !newCampaign.campaign_name.trim()}
+          className="bg-brand text-white rounded px-4 py-2 text-sm font-medium disabled:opacity-50"
+        >
+          + Add campaign
+        </button>
+      </form>
 
       <div className="card overflow-x-auto">
         <table className="data-table">
@@ -187,6 +277,28 @@ export default function CampaignsPage() {
       </div>
 
       <div>
+        <h2 className="text-xl font-bold mb-3">Recent changes</h2>
+        <div className="card">
+          {audit.length === 0 ? (
+            <p className="text-sub text-sm">No financial changes recorded yet — spend additions, planned budget edits, status changes, and chatbot-confirmed reallocations will all show up here with who made them.</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {audit.map((a) => (
+                <div key={a.id} className="py-2 text-sm flex items-start justify-between gap-4">
+                  <div>
+                    <span className="font-medium text-ink">{a.username}</span>
+                    <span className="text-sub"> — {a.detail}</span>
+                    {a.campaign_name && <span className="text-sub"> ({a.campaign_name})</span>}
+                  </div>
+                  <span className="text-xs text-sub whitespace-nowrap">{timeAgo(a.at)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div>
         <h2 className="text-xl font-bold mb-3">Tasks</h2>
         <form onSubmit={addTask} className="card flex flex-wrap gap-2 mb-4 items-end">
           <div className="flex flex-col"><label className="text-xs text-sub">Title</label>
@@ -199,7 +311,10 @@ export default function CampaignsPage() {
             </select>
           </div>
           <div className="flex flex-col"><label className="text-xs text-sub">Owner</label>
-            <input value={newTask.owner_name} onChange={(e) => setNewTask({ ...newTask, owner_name: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm w-32 bg-paper text-ink" />
+            <select value={newTask.owner_name} onChange={(e) => setNewTask({ ...newTask, owner_name: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm bg-paper text-ink">
+              <option value="">—</option>
+              {festUsers.map((u) => <option key={u.username} value={u.display_name}>{u.display_name}</option>)}
+            </select>
           </div>
           <div className="flex flex-col"><label className="text-xs text-sub">Due date</label>
             <input type="date" value={newTask.due_date} onChange={(e) => setNewTask({ ...newTask, due_date: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm bg-paper text-ink" />

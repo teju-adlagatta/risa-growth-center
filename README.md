@@ -93,6 +93,26 @@ Instead, `lib/chatbot.ts` implements a small intent router: it classifies the qu
 
 **Tradeoff, stated honestly:** this approach trades some conversational flexibility (it won't gracefully handle completely novel phrasings outside its intent patterns) for guaranteed accuracy on the numbers — which is what the rubric weights (20% "reliable calculations... honest handling of uncertainty"). If you want to layer a real LLM on top purely for *phrasing* the same computed facts more conversationally (never for computing them), `lib/chatbot.ts` is structured so that's a small addition — see the comment block at its top.
 
+## 6a. Access control & audit trail
+
+The product is gated behind a login — only the fest team can reach it, not the open internet.
+
+- **Three starter accounts** (see `lib/auth.ts`'s `DEFAULT_USERS` to change these):
+
+  | Username | Password | Role |
+  |---|---|---|
+  | `organizer` | `CampusFest2026!` | Fest Organizer |
+  | `finance` | `Finance2026!` | Finance Lead |
+  | `marketing` | `Marketing2026!` | Marketing Lead |
+  | `partnerships` | `Partnerships2026!` | Partnerships Lead |
+  | `operations` | `Operations2026!` | Operations Lead |
+
+  All five have identical access today (no per-role permission differences yet — see Known limitations) — the point right now is *attribution* (who did what), not restriction. These five are also the selectable options in the Owner dropdown when adding a task on the Campaigns page (`GET /api/users`), replacing the individual placeholder names (Meera Iyer, Dev Malhotra, etc.) the starter tasks originally used — `lib/auth.ts`'s `renameLegacyTaskOwners` migrates any already-created tasks onto the matching role the first time the Campaigns page loads, no manual step needed.
+
+- **How it works, and why no auth library:** there's no network access to install a new package mid-assignment, so this is a small hand-rolled scheme using only Node's built-in `crypto` — salted `scrypt` for passwords, and a signed, stateless session cookie (HMAC-SHA256) verified on every request by `middleware.ts`. No separate session table, which matters because Vercel's serverless functions are stateless between invocations. The `users` and `audit_log` tables are created and the 3 accounts seeded automatically on first login (`lib/auth.ts`'s `ensureAuthTables`/`seedDefaultUsersIfEmpty`) — no manual migration script to run against production, unlike §7/§8's `migrate:2026plan`.
+- **Set `AUTH_SECRET`** in Vercel's Environment Variables (any long random string) the same way `DATABASE_URL`/`DATABASE_AUTH_TOKEN` are set below. Without it, sessions still work but fall back to a hardcoded dev-only secret — fine for local `npm run dev`, not for production (anyone could forge a session cookie).
+- **Audit trail:** every financial/campaign write — adding spend, editing a planned budget, changing a campaign's status, resetting test spend, and chatbot-proposed reallocations once confirmed — is recorded to `audit_log` with who did it (from the session cookie), what changed, and when. Visible as a "Recent changes" list on the Campaigns page. Task creation/edits are intentionally not included — the brief's ask was specifically financial changes.
+
 ## 7. Setup instructions (local)
 
 Requires Node 18+.
@@ -129,6 +149,8 @@ Without a Turso DB configured, the deployed app will still run but any writes wi
 
 ## 10. Known limitations
 
+- Login is single-tier: all 3 accounts can do everything (no view-only vs. edit-capable role split). Good enough for attribution/audit today; a real deployment would want per-role permissions.
+- No password reset/change flow and no rate-limiting on login attempts — acceptable for 3 known team members on a short-lived assignment deployment, not for a public product.
 - The chatbot's intent router is pattern-based, not a full NLU model — unusual phrasings may fall through to the "I don't have enough to answer that" fallback rather than a specific answer. This is a deliberate accuracy/flexibility tradeoff (see §6).
 - Weekly trend grouping uses SQLite's `strftime('%W')`, which is ISO-week-adjacent but not identical to true ISO 8601 weeks; fine for a within-season trend read, not for cross-year week alignment.
 - Bengaluru audience sizing is a state-average-enrollment-based estimate (§1), not a city-specific primary source — AISHE does not publish Bengaluru-only enrollment.

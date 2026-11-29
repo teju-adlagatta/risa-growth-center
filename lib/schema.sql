@@ -119,6 +119,32 @@ CREATE TABLE IF NOT EXISTS tasks (
   updated_at TEXT DEFAULT (datetime('now'))
 );
 
+-- Login accounts for fest team members. Not from the source dataset — created
+-- and seeded on first use by lib/auth.ts (ensureAuthTables/seedDefaultUsersIfEmpty),
+-- so there is no separate manual migration step to run against production.
+CREATE TABLE IF NOT EXISTS users (
+  username TEXT PRIMARY KEY,
+  display_name TEXT,
+  password_hash TEXT,
+  password_salt TEXT,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+-- Who-did-what trail for financial/campaign changes (spend additions, planned
+-- budget edits, status changes, reallocations — including ones the chatbot
+-- proposes and the user confirms). id is autoincrement so "order by id desc"
+-- is always correct chronological order, even for several changes within the
+-- same second (e.g. a confirmed reallocation writes two rows back to back).
+CREATE TABLE IF NOT EXISTS audit_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at TEXT,
+  username TEXT,
+  action TEXT,
+  campaign_id TEXT,
+  campaign_name TEXT,
+  detail TEXT
+);
+
 CREATE TABLE IF NOT EXISTS chat_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   question TEXT,

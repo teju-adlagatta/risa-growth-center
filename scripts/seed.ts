@@ -87,11 +87,11 @@ async function main() {
 
   // Seed a handful of starter tasks so the management tool isn't empty on first run.
   const starterTasks = [
-    ['t1', 'Sign 15 new partner colleges for College Partnerships push', 'C04', 'Meera Iyer', '2026-02-15', 'todo', 'high'],
-    ['t2', 'Launch Referral Squad 2.0 tiered incentive', 'C05', 'Dev Malhotra', '2026-02-01', 'todo', 'high'],
-    ['t3', 'Publish 6 SEO/content pieces for organic push', 'C06', 'Arjun Verma', '2026-02-20', 'todo', 'medium'],
-    ['t4', 'Recruit hyperlocal community captains (PG clusters)', 'C07', 'Nisha Rao', '2026-02-10', 'todo', 'medium'],
-    ['t5', 'Cut Creator Partners budget to zero, reallocate', 'C03', 'Nisha Rao', '2026-01-25', 'done', 'high']
+    ['t1', 'Sign 15 new partner colleges for College Partnerships push', 'C04', 'Partnerships Lead', '2026-02-15', 'todo', 'high'],
+    ['t2', 'Launch Referral Squad 2.0 tiered incentive', 'C05', 'Marketing Lead', '2026-02-01', 'todo', 'high'],
+    ['t3', 'Publish 6 SEO/content pieces for organic push', 'C06', 'Marketing Lead', '2026-02-20', 'todo', 'medium'],
+    ['t4', 'Recruit hyperlocal community captains (PG clusters)', 'C07', 'Operations Lead', '2026-02-10', 'todo', 'medium'],
+    ['t5', 'Cut Creator Partners budget to zero, reallocate', 'C03', 'Operations Lead', '2026-01-25', 'done', 'high']
   ];
   for (const [id, title, campaign_id, owner_name, due_date, status, priority] of starterTasks) {
     await db.execute({

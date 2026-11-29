@@ -3,8 +3,10 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db';
 import { getTasks } from '@/lib/analytics';
+import { renameLegacyTaskOwners } from '@/lib/auth';
 
 export async function GET(req: Request) {
+  await renameLegacyTaskOwners(getDb());
   const { searchParams } = new URL(req.url);
   const campaign_id = searchParams.get('campaign_id') || undefined;
   const status = searchParams.get('status') || undefined;

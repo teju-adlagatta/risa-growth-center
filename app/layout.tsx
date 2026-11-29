@@ -1,6 +1,5 @@
 import './globals.css';
-import Nav from '@/components/Nav';
-import ChatWidget from '@/components/ChatWidget';
+import Chrome from '@/components/Chrome';
 
 export const metadata = {
   title: 'CampusFest Growth Center',
@@ -11,9 +10,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <Nav />
-        <main className="max-w-7xl mx-auto px-8 py-8">{children}</main>
-        <ChatWidget />
+        <Chrome>{children}</Chrome>
       </body>
     </html>
   );

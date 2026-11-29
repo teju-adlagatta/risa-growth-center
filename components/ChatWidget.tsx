@@ -80,7 +80,7 @@ export default function ChatWidget() {
           fetch('/api/campaigns', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ campaign_id: c.campaign_id, planned_budget_inr: c.to })
+            body: JSON.stringify({ campaign_id: c.campaign_id, planned_budget_inr: c.to, source: 'chatbot' })
           })
         )
       );
