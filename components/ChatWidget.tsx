@@ -73,7 +73,7 @@ export default function ChatWidget() {
     return (
       <button
         onClick={() => setOpen(true)}
-        className="fixed bottom-6 right-6 bg-ink text-white rounded-full px-5 py-3 shadow-lg font-medium text-sm z-50"
+        className="fixed bottom-6 right-6 bg-brand text-white rounded-full px-5 py-3 shadow-lg font-medium text-sm z-50"
       >
         💬 Ask the Growth Analyst
       </button>
@@ -81,9 +81,9 @@ export default function ChatWidget() {
   }
 
   return (
-    <div className="fixed bottom-6 right-6 w-[420px] max-w-[92vw] h-[600px] max-h-[82vh] bg-white border border-line rounded-2xl shadow-2xl flex flex-col z-50">
+    <div className="fixed bottom-6 right-6 w-[420px] max-w-[92vw] h-[600px] max-h-[82vh] bg-paper2 border border-line rounded-2xl shadow-2xl flex flex-col z-50">
       <div className="flex items-center justify-between px-4 py-3 border-b border-line">
-        <div className="font-semibold text-sm">Growth Analyst</div>
+        <div className="font-semibold text-sm text-ink">Growth Analyst</div>
         <button onClick={() => setOpen(false)} className="text-sub text-sm">✕</button>
       </div>
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3 text-sm">
@@ -91,7 +91,7 @@ export default function ChatWidget() {
           <div key={i} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
             <div
               className={`rounded-xl px-3 py-2 max-w-[90%] ${
-                m.role === 'user' ? 'bg-ink text-white' : m.dataSufficient === false ? 'bg-amber/10 border border-amber text-ink' : 'bg-paper2 text-ink'
+                m.role === 'user' ? 'bg-brand text-white' : m.dataSufficient === false ? 'bg-amber/10 border border-amber text-ink' : 'bg-line text-ink'
               }`}
             >
               <div>{m.text}</div>
@@ -101,7 +101,7 @@ export default function ChatWidget() {
               {m.pendingAction?.type === 'create_task' && !m.actionDone && (
                 <button
                   onClick={() => confirmTask(i, m.pendingAction!.draft)}
-                  className="mt-2 bg-teal text-white text-xs rounded-md px-3 py-1.5 font-medium"
+                  className="mt-2 bg-brand2 text-paper text-xs rounded-md px-3 py-1.5 font-medium"
                   disabled={busy}
                 >
                   ✓ Confirm — add this task
@@ -115,7 +115,7 @@ export default function ChatWidget() {
       </div>
       <div className="px-4 py-2 flex gap-1.5 flex-wrap border-t border-line">
         {SUGGESTIONS.slice(0, 3).map((s) => (
-          <button key={s} onClick={() => send(s)} className="text-[11px] bg-paper2 rounded-full px-2.5 py-1 text-sub">
+          <button key={s} onClick={() => send(s)} className="text-[11px] bg-line rounded-full px-2.5 py-1 text-sub">
             {s}
           </button>
         ))}
@@ -131,9 +131,9 @@ export default function ChatWidget() {
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Ask about funnel, channels, tasks…"
-          className="flex-1 border border-line rounded-lg px-3 py-2 text-sm outline-none"
+          className="flex-1 border border-line rounded-lg px-3 py-2 text-sm outline-none bg-paper text-ink placeholder:text-sub"
         />
-        <button type="submit" className="bg-ink text-white rounded-lg px-3 py-2 text-sm font-medium" disabled={busy}>
+        <button type="submit" className="bg-brand text-white rounded-lg px-3 py-2 text-sm font-medium" disabled={busy}>
           Send
         </button>
       </form>

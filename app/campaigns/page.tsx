@@ -85,7 +85,7 @@ export default function CampaignsPage() {
                   <select
                     value={c.status}
                     onChange={(e) => updateCampaign(c.campaign_id, { status: e.target.value })}
-                    className="border border-line rounded px-2 py-1 text-xs"
+                    className="border border-line rounded px-2 py-1 text-xs bg-paper text-ink"
                   >
                     <option value="active">active</option>
                     <option value="paused">paused</option>
@@ -97,7 +97,7 @@ export default function CampaignsPage() {
                     type="number"
                     defaultValue={c.planned_budget_inr ?? ''}
                     placeholder="not set"
-                    className="border border-line rounded px-2 py-1 w-28 text-xs"
+                    className="border border-line rounded px-2 py-1 w-28 text-xs bg-paper text-ink"
                     onBlur={(e) => {
                       const val = e.target.value === '' ? null : Number(e.target.value);
                       updateCampaign(c.campaign_id, { planned_budget_inr: val as any });
@@ -117,21 +117,21 @@ export default function CampaignsPage() {
         <h2 className="text-xl font-bold mb-3">Tasks</h2>
         <form onSubmit={addTask} className="card flex flex-wrap gap-2 mb-4 items-end">
           <div className="flex flex-col"><label className="text-xs text-sub">Title</label>
-            <input value={newTask.title} onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm w-64" placeholder="New task…" />
+            <input value={newTask.title} onChange={(e) => setNewTask({ ...newTask, title: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm w-64 bg-paper text-ink placeholder:text-sub" placeholder="New task…" />
           </div>
           <div className="flex flex-col"><label className="text-xs text-sub">Campaign</label>
-            <select value={newTask.campaign_id} onChange={(e) => setNewTask({ ...newTask, campaign_id: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm">
+            <select value={newTask.campaign_id} onChange={(e) => setNewTask({ ...newTask, campaign_id: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm bg-paper text-ink">
               <option value="">—</option>
               {channels.map((c) => <option key={c.campaign_id} value={c.campaign_id}>{c.campaign_name}</option>)}
             </select>
           </div>
           <div className="flex flex-col"><label className="text-xs text-sub">Owner</label>
-            <input value={newTask.owner_name} onChange={(e) => setNewTask({ ...newTask, owner_name: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm w-32" />
+            <input value={newTask.owner_name} onChange={(e) => setNewTask({ ...newTask, owner_name: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm w-32 bg-paper text-ink" />
           </div>
           <div className="flex flex-col"><label className="text-xs text-sub">Due date</label>
-            <input type="date" value={newTask.due_date} onChange={(e) => setNewTask({ ...newTask, due_date: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm" />
+            <input type="date" value={newTask.due_date} onChange={(e) => setNewTask({ ...newTask, due_date: e.target.value })} className="border border-line rounded px-2 py-1.5 text-sm bg-paper text-ink" />
           </div>
-          <button type="submit" className="bg-ink text-white rounded px-4 py-2 text-sm font-medium">Add task</button>
+          <button type="submit" className="bg-brand text-white rounded px-4 py-2 text-sm font-medium">Add task</button>
         </form>
 
         <div className="grid md:grid-cols-3 gap-4">
@@ -150,7 +150,7 @@ export default function CampaignsPage() {
                     </div>
                     <div className="flex gap-1 mt-2">
                       {['todo', 'in_progress', 'done'].filter((s) => s !== col).map((s) => (
-                        <button key={s} onClick={() => updateTask(t.id, { status: s })} className="text-[11px] bg-paper2 rounded px-2 py-0.5">
+                        <button key={s} onClick={() => updateTask(t.id, { status: s })} className="text-[11px] bg-line rounded px-2 py-0.5">
                           → {s.replace('_', ' ')}
                         </button>
                       ))}

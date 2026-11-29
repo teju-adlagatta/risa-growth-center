@@ -2,14 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+/* RISA Labs palette (sampled from risalabs.ai): white background with hints
+   of near-black and #0F5BFF brand blue — a light theme, not a dark one. See
+   tailwind.config.ts for the named tokens these hexes mirror. */
 body {
-  background: #FAF8F3;
-  color: #161B2E;
+  background: #FFFFFF;
+  color: #0B0E14;
 }
 
 .card {
-  background: white;
-  border: 1px solid #DDD6C6;
+  background: #F3F6FC;
+  border: 1px solid #E2E6ED;
   border-radius: 14px;
   padding: 20px;
 }
@@ -24,12 +27,12 @@ table.data-table th {
   font-size: 12px;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #52596F;
+  color: #5B6472;
   font-weight: 600;
   padding: 8px 10px;
-  border-bottom: 2px solid #161B2E;
+  border-bottom: 2px solid #0F5BFF;
 }
 table.data-table td {
   padding: 10px 10px;
-  border-bottom: 1px solid #EEE7D8;
+  border-bottom: 1px solid #E2E6ED;
 }

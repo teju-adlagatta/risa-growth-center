@@ -4,6 +4,8 @@
 
 This repo is the working product (Part 2) behind the 3-slide strategy deck (Part 1): a live analytics dashboard, a campaign/task management tool, and an embedded AI growth analyst, all reading and writing the same database.
 
+Visual theme: both the deck and this app are styled in RISA Labs' own brand colors — black background, white text, `#0F5BFF` brand blue as the single accent — sampled directly from risalabs.ai rather than guessed.
+
 ## 1. Research & data sources
 
 - **Historical funnel data:** `Attendee Dataset.xlsx` (provided), linked from the assignment PDF's hyperlinks (`docs.google.com/spreadsheets/d/1iVkqfl7FPr-uiAiBy5aFZtWS92_8O3zv` — actually the Sponsor dataset; the Attendee dataset is at `.../1o7JKPu3AWkhlblF4i4qf7BEH5YTgW0O0`). 11 sheets: Event, Targets, Campaigns, Daily Marketing, People, Interest and Engagement, Registrations, Registration History, Check-ins, plus Read-me/Field-guide.

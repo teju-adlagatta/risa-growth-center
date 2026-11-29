@@ -80,14 +80,14 @@ export default function Dashboard() {
           <h3 className="font-semibold mb-3">Weekly registrations vs spend</h3>
           <ResponsiveContainer width="100%" height={260}>
             <LineChart data={weeks}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#EEE7D8" />
-              <XAxis dataKey="week" fontSize={10} tick={{ fill: '#52596F' }} />
-              <YAxis yAxisId="left" fontSize={11} tick={{ fill: '#52596F' }} />
-              <YAxis yAxisId="right" orientation="right" fontSize={11} tick={{ fill: '#52596F' }} />
-              <Tooltip />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E6ED" />
+              <XAxis dataKey="week" fontSize={10} tick={{ fill: '#5B6472' }} />
+              <YAxis yAxisId="left" fontSize={11} tick={{ fill: '#5B6472' }} />
+              <YAxis yAxisId="right" orientation="right" fontSize={11} tick={{ fill: '#5B6472' }} />
+              <Tooltip contentStyle={{ background: '#FFFFFF', border: '1px solid #E2E6ED', color: '#0B0E14' }} />
               <Legend />
-              <Line yAxisId="left" type="monotone" dataKey="registrations" stroke="#2B8C82" strokeWidth={2} dot={false} name="Registrations" />
-              <Line yAxisId="right" type="monotone" dataKey="spend" stroke="#D98E2B" strokeWidth={2} dot={false} name="Spend (₹)" />
+              <Line yAxisId="left" type="monotone" dataKey="registrations" stroke="#0F5BFF" strokeWidth={2} dot={false} name="Registrations" />
+              <Line yAxisId="right" type="monotone" dataKey="spend" stroke="#C97E1E" strokeWidth={2} dot={false} name="Spend (₹)" />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -95,11 +95,11 @@ export default function Dashboard() {
           <h3 className="font-semibold mb-3">Cost per attendee by channel</h3>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={sorted} layout="vertical" margin={{ left: 30 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#EEE7D8" />
-              <XAxis type="number" fontSize={11} tick={{ fill: '#52596F' }} />
-              <YAxis type="category" dataKey="campaign_name" fontSize={11} width={140} tick={{ fill: '#161B2E' }} />
-              <Tooltip formatter={(v: any) => inr(Number(v))} />
-              <Bar dataKey="cost_per_attendee" fill="#2B8C82" radius={[0, 6, 6, 0]} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E6ED" />
+              <XAxis type="number" fontSize={11} tick={{ fill: '#5B6472' }} />
+              <YAxis type="category" dataKey="campaign_name" fontSize={11} width={140} tick={{ fill: '#0B0E14' }} />
+              <Tooltip formatter={(v: any) => inr(Number(v))} contentStyle={{ background: '#FFFFFF', border: '1px solid #E2E6ED', color: '#0B0E14' }} />
+              <Bar dataKey="cost_per_attendee" fill="#0F5BFF" radius={[0, 6, 6, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -119,7 +119,7 @@ export default function Dashboard() {
                 <td className="font-medium">{c.campaign_name}</td>
                 <td>{c.channel}</td>
                 <td>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${c.status === 'active' ? 'bg-teal/15 text-teal' : c.status === 'paused' ? 'bg-amber/15 text-amber' : 'bg-paper2 text-sub'}`}>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${c.status === 'active' ? 'bg-brand/15 text-brand2' : c.status === 'paused' ? 'bg-amber/15 text-amber' : 'bg-line text-sub'}`}>
                     {c.status}
                   </span>
                 </td>
