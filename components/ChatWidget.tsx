@@ -6,7 +6,7 @@ type Msg = {
   text: string;
   dataSufficient?: boolean;
   usedData?: string[];
-  pendingAction?: { type: 'create_task'; draft: any };
+  pendingAction?: { type: 'create_task'; draft: any } | { type: 'reallocate_budget'; draft: { changes: any[] } };
   actionDone?: boolean;
 };
 
@@ -24,7 +24,10 @@ export default function ChatWidget() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([
-    { role: 'bot', text: "Hi — I'm the Growth Analyst. Ask me about funnel progress, channel performance, trends, or tell me to log a task. I only answer from the live campaign data, and I'll say so if something isn't in it." }
+    {
+      role: 'bot',
+      text: "Hi — I'm the Growth Analyst. Ask me about funnel progress, channel performance, or trends; tell me to log a task; or ask me to move budget (e.g. \"move ₹20000 from Paid Social to College Partnerships\"). I only answer from the live campaign data, and nothing I propose is applied until you confirm it."
+    }
   ]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -69,6 +72,34 @@ export default function ChatWidget() {
     }
   }
 
+  async function confirmReallocation(idx: number, changes: { campaign_id: string; campaign_name: string; to: number }[]) {
+    setBusy(true);
+    try {
+      const results = await Promise.all(
+        changes.map((c) =>
+          fetch('/api/campaigns', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ campaign_id: c.campaign_id, planned_budget_inr: c.to })
+          })
+        )
+      );
+      const allOk = results.every((r) => r.ok);
+      setMsgs((m) => m.map((msg, i) => (i === idx ? { ...msg, actionDone: allOk } : msg)));
+      setMsgs((m) => [
+        ...m,
+        {
+          role: 'bot',
+          text: allOk
+            ? `Done — ${changes.map((c) => `${c.campaign_name} is now ${new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(c.to)}`).join(', ')}. The dashboard and Projected Outcome panel reflect this immediately.`
+            : `Something went wrong applying that — check the Campaigns page to see what actually landed.`
+        }
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!open) {
     return (
       <button
@@ -107,7 +138,16 @@ export default function ChatWidget() {
                   ✓ Confirm — add this task
                 </button>
               )}
-              {m.actionDone && <div className="text-[11px] text-teal mt-1">✓ added</div>}
+              {m.pendingAction?.type === 'reallocate_budget' && !m.actionDone && (
+                <button
+                  onClick={() => confirmReallocation(i, m.pendingAction!.draft.changes)}
+                  className="mt-2 bg-brand2 text-paper text-xs rounded-md px-3 py-1.5 font-medium"
+                  disabled={busy}
+                >
+                  ✓ Confirm — move the budget
+                </button>
+              )}
+              {m.actionDone && <div className="text-[11px] text-teal mt-1">✓ applied</div>}
             </div>
           </div>
         ))}
