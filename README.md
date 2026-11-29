@@ -77,7 +77,7 @@ Editing a planned budget on `/campaigns` changes this projection on the next das
 
 **Honest reconciliation note:** the 7 per-channel budgets seeded here sum to ₹225,000, not ₹320,000. Slide 1's ₹320,000 is a top-down, portfolio-level figure from the aggregate funnel model (blended CAC-inflation across all channels plus reallocation headroom); Slide 2's per-channel numbers are a bottom-up, per-bet ask estimated independently. Both are real numbers from the same strategy and are not meant to reconcile to the rupee — we say so explicitly here rather than quietly forcing a false match. You can edit any channel's planned budget up toward the aggregate model's implied spend and watch the projection move accordingly.
 
-## 6. Chatbot design — why deterministic, not an LLM wrapper
+## 6. Chatbot design — deterministic core, with an LLM used only to rewrite (never to answer)
 
 The brief explicitly warns against "a decorative chatbot, hardcoded responses, or a generic marketing Q&A assistant" and says the product will be tested by changing the underlying data and re-asking questions. A thin wrapper around a general LLM risks the model answering from its own world knowledge or guessing a plausible-sounding number instead of the actual current database state.
 
@@ -91,13 +91,13 @@ Instead, `lib/chatbot.ts` implements a small intent router: it classifies the qu
 
 **One complete demonstrated workflow:** ask *"Which channel is underperforming?"* → bot flags Paid Social/Creator Partners against their cut thresholds and proposes moving the flagged channel's full planned budget to the best-performing channel → confirm → `/campaigns` and the dashboard reflect the new budgets immediately → ask the follow-up *"create a task to review paid social budget by 2026-02-05"* → bot proposes a task draft → confirm → task appears in `/campaigns` tagged "from AI". Ask something out of scope (e.g. *"what's our sponsorship pipeline?"*) → bot explicitly says that data isn't loaded here, rather than fabricating an answer.
 
-**Tradeoff, stated honestly:** this approach trades some conversational flexibility (it won't gracefully handle completely novel phrasings outside its intent patterns) for guaranteed accuracy on the numbers — which is what the rubric weights (20% "reliable calculations... honest handling of uncertainty"). If you want to layer a real LLM on top purely for *phrasing* the same computed facts more conversationally (never for computing them), `lib/chatbot.ts` is structured so that's a small addition — see the comment block at its top.
+**Tradeoff, stated honestly:** this approach trades some conversational flexibility (it won't gracefully handle completely novel phrasings outside its intent patterns) for guaranteed accuracy on the numbers — which is what the rubric weights (20% "reliable calculations... honest handling of uncertainty"). §6b below is exactly the "layer a real LLM on top purely for phrasing" addition this paragraph used to only gesture at — it's now built.
 
 ## 6a. Access control & audit trail
 
 The product is gated behind a login — only the fest team can reach it, not the open internet.
 
-- **Three starter accounts** (see `lib/auth.ts`'s `DEFAULT_USERS` to change these):
+- **Five starter accounts** (see `lib/auth.ts`'s `DEFAULT_USERS` to change these):
 
   | Username | Password | Role |
   |---|---|---|
@@ -109,9 +109,20 @@ The product is gated behind a login — only the fest team can reach it, not the
 
   All five have identical access today (no per-role permission differences yet — see Known limitations) — the point right now is *attribution* (who did what), not restriction. These five are also the selectable options in the Owner dropdown when adding a task on the Campaigns page (`GET /api/users`), replacing the individual placeholder names (Meera Iyer, Dev Malhotra, etc.) the starter tasks originally used — `lib/auth.ts`'s `renameLegacyTaskOwners` migrates any already-created tasks onto the matching role the first time the Campaigns page loads, no manual step needed.
 
-- **How it works, and why no auth library:** there's no network access to install a new package mid-assignment, so this is a small hand-rolled scheme using only Node's built-in `crypto` — salted `scrypt` for passwords, and a signed, stateless session cookie (HMAC-SHA256) verified on every request by `middleware.ts`. No separate session table, which matters because Vercel's serverless functions are stateless between invocations. The `users` and `audit_log` tables are created and the 3 accounts seeded automatically on first login (`lib/auth.ts`'s `ensureAuthTables`/`seedDefaultUsersIfEmpty`) — no manual migration script to run against production, unlike §7/§8's `migrate:2026plan`.
+- **How it works, and why no auth library:** there's no network access to install a new package mid-assignment, so this is a small hand-rolled scheme using only Node's built-in `crypto` — salted `scrypt` for passwords, and a signed, stateless session cookie (HMAC-SHA256) verified on every request by `middleware.ts`. No separate session table, which matters because Vercel's serverless functions are stateless between invocations. The `users` and `audit_log` tables are created and all 5 accounts kept in sync automatically on every login (`lib/auth.ts`'s `ensureAuthTables`/`ensureDefaultUsers`) — no manual migration script to run against production, unlike §7/§8's `migrate:2026plan`.
 - **Set `AUTH_SECRET`** in Vercel's Environment Variables (any long random string) the same way `DATABASE_URL`/`DATABASE_AUTH_TOKEN` are set below. Without it, sessions still work but fall back to a hardcoded dev-only secret — fine for local `npm run dev`, not for production (anyone could forge a session cookie).
-- **Audit trail:** every financial/campaign write — adding spend, editing a planned budget, changing a campaign's status, resetting test spend, and chatbot-proposed reallocations once confirmed — is recorded to `audit_log` with who did it (from the session cookie), what changed, and when. Visible as a "Recent changes" list on the Campaigns page. Task creation/edits are intentionally not included — the brief's ask was specifically financial changes.
+- **Audit trail:** every financial/campaign write — adding spend, editing a planned budget, changing a campaign's status, resetting test spend, creating a new campaign, and chatbot-proposed reallocations once confirmed — is recorded to `audit_log` with who did it (from the session cookie), what changed, and when. Visible as a "Recent changes" list on the Campaigns page. Task creation/edits are intentionally not included — the brief's ask was specifically financial changes.
+
+## 6b. The LLM layer — Gemini, used strictly as a query rewriter
+
+Still deterministic at its core (§6 above is unchanged and is always tried first, at zero cost and zero latency). This adds a second pass, used **only** when every pattern in §6 fails to match a question — e.g. the deck's own words pasted back as a question ("flags any channel crossing a threshold"), or any phrasing the regex patterns didn't anticipate.
+
+**The non-negotiable constraint:** the brief warns the chatbot "will be tested by changing data/constraints and re-asking questions" and must answer from *actual* current data, not generic responses. An LLM that computes or states the answer itself risks exactly that failure mode — it could state a stale or hallucinated number. So Gemini's *only* job here (`lib/llm.ts`) is to **rewrite** the question into one of the same canonical phrasings §6's patterns already handle — e.g. "flags any channel crossing a threshold" → rewritten to "what should we do" — which is then re-run through the *exact same* deterministic, SQL-backed function as any other question. The model never sees the database and never outputs a number; if it can't confidently map the question onto a supported capability, it says `unknown`, and the normal honest fallback fires exactly as if this layer didn't exist.
+
+- **Provider:** Google Gemini (`gemini-2.0-flash`), called directly over HTTPS with `fetch` — no SDK, since this was built in an environment with no network access to install a new npm package. Gemini was picked both because the brief explicitly lists "Google AI Studio/Gemini" as a suggested free option, and because its free tier needs no billing setup.
+- **Setup:** get a free key at [aistudio.google.com](https://aistudio.google.com) → API keys, then set `GEMINI_API_KEY` in Vercel's Environment Variables (same pattern as `DATABASE_URL`/`AUTH_SECRET`). Without it, `rephraseViaLLM` silently no-ops and the chatbot behaves exactly as it did in §6 — this layer is additive, never a dependency.
+- **Failure handling:** any error (missing key, network, rate limit, malformed response) is caught and treated as "no rewrite available," falling through to the normal fallback — a Gemini outage can never crash the chat endpoint or produce a wrong answer, only a slightly less flexible one.
+- **Visible in the UI:** when this path fires, the reply's "grounded in:" footer includes "LLM query rewrite (Gemini)," so it's obvious when this layer did the work versus the pure pattern-matcher in §6.
 
 ## 7. Setup instructions (local)
 

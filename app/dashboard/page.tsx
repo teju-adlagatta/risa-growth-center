@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts';
+import { thresholdFor } from '@/lib/thresholds';
 
 type Funnel = {
   target: { identified_goal: number; registration_goal: number; visitor_goal: number; budget_goal: number; version: string } | null;
@@ -114,29 +115,51 @@ export default function Dashboard() {
             </tr>
           </thead>
           <tbody>
-            {sorted.map((c) => (
-              <tr key={c.campaign_id}>
-                <td className="font-medium">{c.campaign_name}</td>
-                <td>{c.channel}</td>
-                <td>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${c.status === 'active' ? 'bg-brand/15 text-brand2' : c.status === 'paused' ? 'bg-amber/15 text-amber' : 'bg-line text-sub'}`}>
-                    {c.status}
-                  </span>
-                </td>
-                <td>{c.planned_budget_inr != null ? inr(c.planned_budget_inr) : '—'}</td>
-                <td>{inr(c.spend)}</td>
-                <td>{c.reach.toLocaleString()}</td>
-                <td>{c.registrations}</td>
-                <td>{c.confirmed}</td>
-                <td>{c.attendees}</td>
-                <td className={c.cost_per_attendee != null && c.cost_per_attendee > 130 ? 'text-bad font-semibold' : ''}>
-                  {c.cost_per_attendee != null ? inr(c.cost_per_attendee) : '—'}
-                </td>
-                <td>{c.show_up_rate != null ? pct(c.show_up_rate) : '—'}</td>
-              </tr>
-            ))}
+            {sorted.map((c) => {
+              const th = thresholdFor(c.campaign_id);
+              const overCpa = th?.max_cpa != null && c.cost_per_attendee != null && c.cost_per_attendee > th.max_cpa;
+              const underShowUp = th?.min_show_up != null && c.show_up_rate != null && c.show_up_rate < th.min_show_up;
+              const flagged = overCpa || underShowUp;
+              return (
+                <tr key={c.campaign_id}>
+                  <td className="font-medium">
+                    {c.campaign_name}
+                    {flagged && (
+                      <span
+                        className="ml-1.5 text-[10px] bg-bad/15 text-bad rounded-full px-1.5 py-0.5 align-middle"
+                        title={th?.note ?? 'Over its Slide 3 stop threshold'}
+                      >
+                        ⚠ over threshold
+                      </span>
+                    )}
+                  </td>
+                  <td>{c.channel}</td>
+                  <td>
+                    <span className={`text-xs px-2 py-0.5 rounded-full ${c.status === 'active' ? 'bg-brand/15 text-brand2' : c.status === 'paused' ? 'bg-amber/15 text-amber' : 'bg-line text-sub'}`}>
+                      {c.status}
+                    </span>
+                  </td>
+                  <td>{c.planned_budget_inr != null ? inr(c.planned_budget_inr) : '—'}</td>
+                  <td>{inr(c.spend)}</td>
+                  <td>{c.reach.toLocaleString()}</td>
+                  <td>{c.registrations}</td>
+                  <td>{c.confirmed}</td>
+                  <td>{c.attendees}</td>
+                  <td className={overCpa ? 'text-bad font-semibold' : ''} title={th?.max_cpa != null ? `Ceiling: ${inr(th.max_cpa)}` : undefined}>
+                    {c.cost_per_attendee != null ? inr(c.cost_per_attendee) : '—'}
+                  </td>
+                  <td className={underShowUp ? 'text-bad font-semibold' : ''} title={th?.min_show_up != null ? `Floor: ${pct(th.min_show_up)}` : undefined}>
+                    {c.show_up_rate != null ? pct(c.show_up_rate) : '—'}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
+        <p className="text-sub text-xs mt-2">
+          Red = over this channel's own Slide 3 stop threshold (cost/attendee ceiling or show-up-rate floor from{' '}
+          <code>lib/thresholds.ts</code>) — not one flat number across all channels. Ask the chatbot "what should we do?" for why and a proposed fix.
+        </p>
       </div>
 
       {projection && (
